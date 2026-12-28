@@ -47,7 +47,7 @@ public partial class MainPage : ContentPage
     private TvChannel? selectedChannel;
     private MediaItem? selectedMedia;
     private LibVLC? _libVLC;
-    private MediaPlayer? _vlcPlayer;
+    private LibVLCSharp.Shared.MediaPlayer? _vlcPlayer;
     private Media? _currentMedia;
     private bool _vlcInitialized;
     private bool _windowsVideoViewInitializationSubscribed;
@@ -64,7 +64,6 @@ public partial class MainPage : ContentPage
         InitializeComponent();
         ActiveInstance = this;
 
-        OwnerEmailEntry.Text = AmpDeviceService.GetOwnerEmail();
         ChannelsCollectionView.ItemsSource = visibleChannels;
         CategoriesCollectionView.ItemsSource = visibleCategories;
         MoviesCollectionView.ItemsSource = visibleMovieItems;
@@ -106,7 +105,7 @@ public partial class MainPage : ContentPage
         {
             // Aceasta este secventa folosita de exemplul oficial MAUI LibVLCSharp.
             _libVLC = new LibVLC(enableDebugLogs: true, swapChainOptions);
-            _vlcPlayer = new MediaPlayer(_libVLC);
+            _vlcPlayer = new LibVLCSharp.Shared.MediaPlayer(_libVLC);
             _vlcPlayer.EncounteredError += (_, _) =>
             {
                 MainThread.BeginInvokeOnMainThread(() =>
@@ -126,7 +125,7 @@ public partial class MainPage : ContentPage
         }
         catch (Exception ex)
         {
-            PlayerStatusLabel.Text = "Nu am putut inițializa playerul VLC: " + ex.Message;
+            PlayerStatusLabel.Text = "Nu am putut iniÈ›ializa playerul VLC: " + ex.Message;
             PlayerHintLabel.IsVisible = true;
         }
     }
@@ -195,32 +194,100 @@ public partial class MainPage : ContentPage
 
     private async Task InitializeDeviceConnectionAsync()
     {
-        string savedEmail = AmpDeviceService.GetOwnerEmail();
-
-        if (string.IsNullOrWhiteSpace(savedEmail))
+        try
         {
-            ShowActivation("Introdu adresa de e-mail pentru a solicita activarea.");
-            return;
-        }
+            await UpdateActivationIdentityAsync();
 
-        OwnerEmailEntry.Text = savedEmail;
-        ShowActivation("Verificăm aprobarea dispozitivului și playlistul...");
-        await SyncDeviceAsync();
+            OwnerEmailEntry.Text = AmpDeviceService.GetOwnerEmail();
+
+            ActivationDeviceStatusLabel.Text = "NOT ACTIVATED";
+
+            string savedEmail = AmpDeviceService.GetOwnerEmail();
+
+            if (!string.IsNullOrWhiteSpace(savedEmail))
+            {
+                ActivationIdentityDetails.IsVisible = true;
+                ShowActivation("Verificăm cererea de activare...");
+                await SyncDeviceAsync();
+            }
+            else
+            {
+                ActivationIdentityDetails.IsVisible = false;
+                ShowActivation("Introdu adresa de e-mail și trimite cererea de activare.");
+            }
+        }
+        catch (Exception ex)
+        {
+            ActivationDeviceStatusLabel.Text = "CONNECTION ERROR";
+            ShowActivation("Nu am putut identifica dispozitivul: " + ex.Message);
+        }
     }
 
     private async void SendRequest_Clicked(object? sender, EventArgs e)
     {
-        string email = OwnerEmailEntry.Text?.Trim() ?? string.Empty;
+        string email = (OwnerEmailEntry.Text ?? "").Trim().ToLowerInvariant();
 
-        if (!Regex.IsMatch(email, @"^[^\s@]+@[^\s@]+\.[^\s@]+$"))
+        if (!System.Text.RegularExpressions.Regex.IsMatch(
+            email,
+            @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
         {
-            await DisplayAlertAsync("E-mail invalid", "Introdu o adresă de e-mail validă.", "OK");
+            ActivationStatusLabel.Text = "Introdu o adresă de e-mail validă.";
             OwnerEmailEntry.Focus();
             return;
         }
 
-        AmpDeviceService.SaveOwnerEmail(email);
-        await SyncDeviceAsync();
+        try
+        {
+            AmpDeviceService.SaveOwnerEmail(email);
+            ActivationIdentityDetails.IsVisible = true;
+
+            await UpdateActivationIdentityAsync();
+
+            ActivationStatusLabel.Text = "Trimitem cererea către administrator...";
+            await SyncDeviceAsync();
+        }
+        catch (Exception ex)
+        {
+            ActivationDeviceStatusLabel.Text = "CONNECTION ERROR";
+            ShowActivation("Nu am putut trimite cererea: " + ex.Message);
+        }
+    }
+
+    private async Task UpdateActivationIdentityAsync()
+    {
+        AmpDeviceIdentity identity = await AmpDeviceService.GetIdentityAsync();
+
+        ActivationDeviceIdLabel.Text = identity.DeviceId;
+
+        ActivationMacLabel.Text =
+            string.IsNullOrWhiteSpace(identity.MacAddress)
+                ? "Indisponibil pe Android"
+                : identity.MacAddress;
+    }
+
+    private async void CopyDeviceId_Clicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            string deviceId = ActivationDeviceIdLabel.Text?.Trim() ?? "";
+
+            if (string.IsNullOrWhiteSpace(deviceId) ||
+                deviceId == "Se identifică dispozitivul...")
+            {
+                AmpDeviceIdentity identity = await AmpDeviceService.GetIdentityAsync();
+                deviceId = identity.DeviceId;
+                ActivationDeviceIdLabel.Text = deviceId;
+            }
+
+            await Clipboard.Default.SetTextAsync(deviceId);
+
+            ActivationStatusLabel.Text =
+                "Device ID copiat. Comunică acest identificator administratorului AMPIPTV.";
+        }
+        catch (Exception ex)
+        {
+            ActivationStatusLabel.Text = "Nu am putut copia Device ID: " + ex.Message;
+        }
     }
 
     private async void RefreshPlaylist_Clicked(object? sender, EventArgs e)
@@ -228,13 +295,24 @@ public partial class MainPage : ContentPage
         await SyncDeviceAsync();
     }
 
+
     private void ShowActivation(string message)
     {
         MainApplicationLayout.IsVisible = false;
         ActivationPanel.IsVisible = true;
         ActivationStatusLabel.Text = message;
-    }
 
+        Dispatcher.Dispatch(() =>
+        {
+            if (!ActivationPanel.IsVisible)
+                return;
+
+            if (string.IsNullOrWhiteSpace(OwnerEmailEntry.Text))
+                OwnerEmailEntry.Focus();
+            else if (SendRequestButton.IsEnabled)
+                SendRequestButton.Focus();
+        });
+    }
     private void ShowPlayerScreen()
     {
         ActivationPanel.IsVisible = false;
@@ -247,39 +325,55 @@ public partial class MainPage : ContentPage
         if (deviceSyncInProgress)
             return;
 
-        string email = AmpDeviceService.GetOwnerEmail();
-        if (string.IsNullOrWhiteSpace(email))
-        {
-            ShowActivation("Introdu adresa de e-mail pentru a solicita activarea.");
-            return;
-        }
-
         deviceSyncInProgress = true;
-        SendRequestButton.IsEnabled = false;
+
         RefreshPlaylistButton.IsEnabled = false;
+        CopyDeviceIdButton.IsEnabled = false;
+        SendRequestButton.IsEnabled = false;
+
         ActivationActivity.IsVisible = true;
         ActivationActivity.IsRunning = true;
-        ActivationStatusLabel.Text = "Contactăm serverul AMP-TV...";
-        PlaylistStatusLabel.Text = "Se sincronizează cu AMP-TV...";
+
+        ActivationDeviceStatusLabel.Text = "CHECKING...";
+        ActivationStatusLabel.Text = "Contactăm serverul AMPIPTV...";
+        PlaylistStatusLabel.Text = "Se sincronizează cu AMPIPTV...";
 
         try
         {
-            AmpDeviceSyncResult result = await AmpDeviceService.ConnectAndSyncAsync(email);
-            lastDeviceStatus = result.Success ? "active" : result.DeviceStatus;
+            AmpDeviceSyncResult result =
+                await AmpDeviceService.ConnectAndSyncAsync(AmpDeviceService.GetOwnerEmail());
 
-            if (result.Success && !string.IsNullOrWhiteSpace(result.PlaylistPath))
+            lastDeviceStatus = result.Success
+                ? "active"
+                : result.DeviceStatus;
+
+            ActivationDeviceStatusLabel.Text = result.DeviceStatus switch
+            {
+                "pending" => "NOT ACTIVATED",
+                "waiting_playlist" => "ACTIVATED • WAITING PLAYLIST",
+                "subscription_inactive" => "SUBSCRIPTION INACTIVE",
+                "active" => "ACTIVATED",
+                _ => "NOT ACTIVATED"
+            };
+
+            if (result.Success &&
+                !string.IsNullOrWhiteSpace(result.PlaylistPath))
             {
                 ShowPlayerScreen();
+
                 PlaylistStatusLabel.Text = "Playlist sincronizat de pe server";
+
                 await LoadPlaylistAsync(result.PlaylistPath);
+
                 lastDeviceStatus = "active";
                 return;
             }
 
             ShowActivation(result.Message);
+
             PlaylistStatusLabel.Text = result.DeviceStatus switch
             {
-                "pending" => "Cererea așteaptă aprobarea administratorului",
+                "pending" => "Dispozitivul așteaptă aprobarea administratorului",
                 "waiting_playlist" => "Dispozitiv aprobat. Se așteaptă playlistul",
                 _ => result.Message
             };
@@ -290,19 +384,26 @@ public partial class MainPage : ContentPage
         catch (Exception ex)
         {
             lastDeviceStatus = "error";
-            ShowActivation("Nu am putut contacta serverul AMP-TV: " + ex.Message);
+
+            ActivationDeviceStatusLabel.Text = "CONNECTION ERROR";
+
+            ShowActivation(
+                "Nu am putut contacta serverul AMPIPTV: " + ex.Message);
+
             PlaylistStatusLabel.Text = "Conexiunea cu serverul a eșuat.";
         }
         finally
         {
             deviceSyncInProgress = false;
-            SendRequestButton.IsEnabled = true;
+
             RefreshPlaylistButton.IsEnabled = true;
+            CopyDeviceIdButton.IsEnabled = true;
+            SendRequestButton.IsEnabled = true;
+
             ActivationActivity.IsRunning = false;
             ActivationActivity.IsVisible = false;
         }
     }
-
     private void StartApprovalPolling()
     {
         if (approvalPollingCts != null)
@@ -348,7 +449,7 @@ public partial class MainPage : ContentPage
         }
         catch (OperationCanceledException)
         {
-            // Polling-ul a fost oprit la închiderea paginii.
+            // Polling-ul a fost oprit la Ã®nchiderea paginii.
         }
         finally
         {
@@ -365,9 +466,9 @@ public partial class MainPage : ContentPage
             allChannels.Clear();
             PopulateCategories();
             ApplyChannelFilter();
-            PlayerStatusLabel.Text = "Playlistul nu a fost găsit în spațiul aplicației.";
+            PlayerStatusLabel.Text = "Playlistul nu a fost gÄƒsit Ã®n spaÈ›iul aplicaÈ›iei.";
             PlaylistStatusLabel.Text = "Playlistul trebuie sincronizat din nou.";
-            SettingsPlaylistLabel.Text = "Playlistul nu a fost găsit. Sincronizează din nou.";
+            SettingsPlaylistLabel.Text = "Playlistul nu a fost gÄƒsit. SincronizeazÄƒ din nou.";
             return;
         }
 
@@ -386,23 +487,23 @@ public partial class MainPage : ContentPage
         _ = LoadChannelLogosAsync(parsed);
         await LoadSavedMediaLibrariesAsync();
 
-        PlaylistStatusLabel.Text = $"{allChannels.Count} canale încărcate";
+        PlaylistStatusLabel.Text = $"{allChannels.Count} canale Ã®ncÄƒrcate";
         SettingsPlaylistLabel.Text = $"Playlist sincronizat: {allChannels.Count} canale.";
-        ChannelSubtitleLabel.Text = "Selectează un canal pentru redare pe tot ecranul.";
+        ChannelSubtitleLabel.Text = "SelecteazÄƒ un canal pentru redare pe tot ecranul.";
         PlayerStatusLabel.Text = allChannels.Count > 0
-            ? "Alege un canal din listă pentru a începe redarea."
-            : "Playlistul a fost primit, dar nu conține canale HTTP/HTTPS valide.";
+            ? "Alege un canal din listÄƒ pentru a Ã®ncepe redarea."
+            : "Playlistul a fost primit, dar nu conÈ›ine canale HTTP/HTTPS valide.";
         PlayerHintLabel.IsVisible = true;
         PlayerHintLabel.Text = allChannels.Count > 0
-            ? "AMPIPTV\n\nSelectează un canal pentru redare"
-            : "Playlist sincronizat\n\nNu am găsit canale compatibile în lista M3U.";
+            ? "AMPIPTV\n\nSelecteazÄƒ un canal pentru redare"
+            : "Playlist sincronizat\n\nNu am gÄƒsit canale compatibile Ã®n lista M3U.";
     }
 
     private static List<TvChannel> ParseM3u(string content)
     {
         var channels = new List<TvChannel>();
         string pendingName = string.Empty;
-        string pendingGroup = "Fără categorie";
+        string pendingGroup = "FÄƒrÄƒ categorie";
         string pendingLogo = string.Empty;
         string pendingId = string.Empty;
 
@@ -423,7 +524,7 @@ public partial class MainPage : ContentPage
 
                 pendingGroup = GetAttribute(line, "group-title");
                 if (string.IsNullOrWhiteSpace(pendingGroup))
-                    pendingGroup = "Fără categorie";
+                    pendingGroup = "FÄƒrÄƒ categorie";
 
                 pendingLogo = GetAttribute(line, "tvg-logo");
                 pendingId = GetAttribute(line, "tvg-id");
@@ -434,7 +535,7 @@ public partial class MainPage : ContentPage
             {
                 pendingGroup = line[8..].Trim();
                 if (string.IsNullOrWhiteSpace(pendingGroup))
-                    pendingGroup = "Fără categorie";
+                    pendingGroup = "FÄƒrÄƒ categorie";
                 continue;
             }
 
@@ -464,7 +565,7 @@ public partial class MainPage : ContentPage
             }
 
             pendingName = string.Empty;
-            pendingGroup = "Fără categorie";
+            pendingGroup = "FÄƒrÄƒ categorie";
             pendingLogo = string.Empty;
             pendingId = string.Empty;
         }
@@ -489,7 +590,7 @@ public partial class MainPage : ContentPage
         visibleCategories.Add(new CategoryItem(AllCategoriesLabel, allChannels.Count));
 
         var groups = allChannels
-            .GroupBy(channel => string.IsNullOrWhiteSpace(channel.Group) ? "Fără categorie" : channel.Group.Trim(),
+            .GroupBy(channel => string.IsNullOrWhiteSpace(channel.Group) ? "FÄƒrÄƒ categorie" : channel.Group.Trim(),
                 StringComparer.CurrentCultureIgnoreCase)
             .Select(group => new CategoryItem(group.Key, group.Count()))
             .OrderBy(item => GetCategoryOrder(item.Name))
@@ -512,7 +613,7 @@ public partial class MainPage : ContentPage
         string value = group.ToLowerInvariant();
         if (value.Contains("general")) return 0;
         if (value.Contains("regional")) return 1;
-        if (value.Contains("știri") || value.Contains("stiri") || value.Contains("news")) return 2;
+        if (value.Contains("È™tiri") || value.Contains("stiri") || value.Contains("news")) return 2;
         if (value.Contains("sport")) return 3;
         if (value.Contains("film") || value.Contains("movie")) return 4;
         if (value.Contains("desen") || value.Contains("copii") || value.Contains("kids")) return 5;
@@ -566,7 +667,7 @@ public partial class MainPage : ContentPage
 
         ChannelTitleLabel.Text = currentSection == "Favorites"
             ? "CANALE FAVORITE"
-            : selectedCategory == AllCategoriesLabel ? "TV ÎN DIRECT" : selectedCategory.ToUpperInvariant();
+            : selectedCategory == AllCategoriesLabel ? "TV ÃŽN DIRECT" : selectedCategory.ToUpperInvariant();
 
         CategorySidebar.IsVisible = currentSection != "Favorites";
     }
@@ -594,7 +695,7 @@ public partial class MainPage : ContentPage
                 }
                 catch
                 {
-                    // O siglă indisponibilă nu trebuie să blocheze lista de canale.
+                    // O siglÄƒ indisponibilÄƒ nu trebuie sÄƒ blocheze lista de canale.
                 }
                 finally
                 {
@@ -621,6 +722,39 @@ public partial class MainPage : ContentPage
 
     public bool HandleAndroidRemoteKey(string key)
     {
+        // NAVIGARE PE ECRANUL DE ACTIVARE CU TELECOMANDA ANDROID TV.
+        if (ActivationPanel.IsVisible)
+        {
+            bool isUp = string.Equals(key, "Up", StringComparison.OrdinalIgnoreCase);
+            bool isDown = string.Equals(key, "Down", StringComparison.OrdinalIgnoreCase);
+            bool isSelect = string.Equals(key, "Select", StringComparison.OrdinalIgnoreCase);
+
+            if (isUp || isDown)
+            {
+                if (OwnerEmailEntry.IsFocused)
+                    SendRequestButton.Focus();
+                else if (SendRequestButton.IsFocused)
+                    OwnerEmailEntry.Focus();
+                else if (CopyDeviceIdButton.IsFocused)
+                    SendRequestButton.Focus();
+                else
+                    OwnerEmailEntry.Focus();
+
+                return true;
+            }
+
+            if (isSelect)
+            {
+                if (SendRequestButton.IsFocused)
+                    SendRequest_Clicked(SendRequestButton, EventArgs.Empty);
+                else if (CopyDeviceIdButton.IsFocused)
+                    CopyDeviceId_Clicked(CopyDeviceIdButton, EventArgs.Empty);
+
+                return true;
+            }
+        }
+
+        // GESTIONAREA EXISTENTA A PLAYERULUI FULLSCREEN
         if (!_videoFullscreen || !PlayerPanel.IsVisible)
             return false;
 
@@ -650,7 +784,6 @@ public partial class MainPage : ContentPage
 
         return false;
     }
-
     private bool ShowChannelOverlay(int direction)
     {
         if (!_videoFullscreen || !PlayerPanel.IsVisible)
@@ -703,7 +836,7 @@ public partial class MainPage : ContentPage
             ChannelOverlayCollectionView.SelectedItem = current;
 
             ChannelOverlayInfoLabel.Text =
-                $"{_channelOverlayIndex + 1} / {_channelOverlayChannels.Count} • {current.Name}";
+                $"{_channelOverlayIndex + 1} / {_channelOverlayChannels.Count} â€¢ {current.Name}";
 
             ChannelOverlayCollectionView.ScrollTo(
                 current,
@@ -745,7 +878,7 @@ public partial class MainPage : ContentPage
         _channelOverlayIndex = index;
 
         ChannelOverlayInfoLabel.Text =
-            $"{index + 1} / {_channelOverlayChannels.Count} • {channel.Name}";
+            $"{index + 1} / {_channelOverlayChannels.Count} â€¢ {channel.Name}";
     }
 
     private void HideChannelOverlay()
@@ -829,7 +962,7 @@ public partial class MainPage : ContentPage
     {
         if (!Uri.TryCreate(channel.Url, UriKind.Absolute, out Uri? uri))
         {
-            PlayerStatusLabel.Text = "Adresa canalului nu este validă.";
+            PlayerStatusLabel.Text = "Adresa canalului nu este validÄƒ.";
             return;
         }
 
@@ -845,8 +978,8 @@ public partial class MainPage : ContentPage
             MainApplicationLayout.RowDefinitions[0].Height = new GridLength(0);
         CurrentChannelLabel.Text = channel.Name;
         PlayerStatusLabel.Text = _vlcPlayer == null
-            ? "Se inițializează suprafața video..."
-            : "Se conectează la transmisie...";
+            ? "Se iniÈ›ializeazÄƒ suprafaÈ›a video..."
+            : "Se conecteazÄƒ la transmisie...";
         PlayerHintLabel.IsVisible = _vlcPlayer == null;
 
         #if ANDROID
@@ -866,7 +999,7 @@ if (_libVLC == null || _vlcPlayer == null)
 
         if (!Uri.TryCreate(selectedChannel.Url, UriKind.Absolute, out Uri? uri))
         {
-            PlayerStatusLabel.Text = "Adresa canalului nu este validă.";
+            PlayerStatusLabel.Text = "Adresa canalului nu este validÄƒ.";
             PlayerHintLabel.IsVisible = true;
             return;
         }
@@ -877,7 +1010,7 @@ if (_libVLC == null || _vlcPlayer == null)
             _currentMedia?.Dispose();
             _currentMedia = new Media(_libVLC, uri);
             _vlcPlayer.Play(_currentMedia);
-            PlayerStatusLabel.Text = "Se conectează la transmisie...";
+            PlayerStatusLabel.Text = "Se conecteazÄƒ la transmisie...";
             PlayerHintLabel.IsVisible = false;
         }
         catch (Exception ex)
@@ -900,9 +1033,9 @@ if (_libVLC == null || _vlcPlayer == null)
         _vlcPlayer?.Stop();
         PlayerHintLabel.IsVisible = true;
         PlayerStatusLabel.Text = selectedChannel != null
-            ? $"Redarea canalului {selectedChannel.Name} a fost oprită."
+            ? $"Redarea canalului {selectedChannel.Name} a fost opritÄƒ."
             : selectedMedia != null
-                ? $"Redarea elementului {selectedMedia.Title} a fost oprită."
+                ? $"Redarea elementului {selectedMedia.Title} a fost opritÄƒ."
                 : "Player oprit.";
     }
 
@@ -983,7 +1116,7 @@ if (_libVLC == null || _vlcPlayer == null)
         try
         {
             IEnumerable<FileResult>? files = await FilePicker.Default.PickMultipleAsync(
-                new PickOptions { PickerTitle = isCartoons ? "Selectează desene animate" : "Selectează filme" });
+                new PickOptions { PickerTitle = isCartoons ? "SelecteazÄƒ desene animate" : "SelecteazÄƒ filme" });
             if (files == null)
                 return;
 
@@ -1009,7 +1142,7 @@ if (_libVLC == null || _vlcPlayer == null)
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Nu am putut importa fișierele", ex.Message, "OK");
+            await DisplayAlertAsync("Nu am putut importa fiÈ™ierele", ex.Message, "OK");
         }
 #endif
     }
@@ -1047,8 +1180,8 @@ if (_libVLC == null || _vlcPlayer == null)
                 string parent = info.Directory?.Name ?? string.Empty;
                 string size = FormatFileSize(info.Length);
                 string details = string.IsNullOrWhiteSpace(parent)
-                    ? $"{extension} • {size}"
-                    : $"{parent} • {extension} • {size}";
+                    ? $"{extension} â€¢ {size}"
+                    : $"{parent} â€¢ {extension} â€¢ {size}";
 
                 target.Add(new MediaItem(
                     Path.GetFileNameWithoutExtension(path),
@@ -1201,7 +1334,7 @@ if (_libVLC == null || _vlcPlayer == null)
     {
         if (!File.Exists(item.FilePath))
         {
-            PlayerStatusLabel.Text = "Fișierul video nu mai este disponibil.";
+            PlayerStatusLabel.Text = "FiÈ™ierul video nu mai este disponibil.";
             return;
         }
 
@@ -1222,7 +1355,7 @@ if (_libVLC == null || _vlcPlayer == null)
 
         if (_libVLC == null || _vlcPlayer == null)
         {
-            PlayerStatusLabel.Text = "Se inițializează suprafața video...";
+            PlayerStatusLabel.Text = "Se iniÈ›ializeazÄƒ suprafaÈ›a video...";
             return;
         }
 
@@ -1232,17 +1365,17 @@ if (_libVLC == null || _vlcPlayer == null)
             _currentMedia?.Dispose();
             _currentMedia = new Media(_libVLC, item.FilePath, FromType.FromPath);
             _vlcPlayer.Play(_currentMedia);
-            PlayerStatusLabel.Text = "Se deschide fișierul video...";
+            PlayerStatusLabel.Text = "Se deschide fiÈ™ierul video...";
             PlayerHintLabel.IsVisible = false;
         }
         catch (Exception ex)
         {
-            PlayerStatusLabel.Text = "Nu am putut reda fișierul: " + ex.Message;
+            PlayerStatusLabel.Text = "Nu am putut reda fiÈ™ierul: " + ex.Message;
             PlayerHintLabel.IsVisible = true;
         }
     }
 
-    // NAVIGARE: TV este ecranul implicit; nu există pagina intermediară „Bun venit”.
+    // NAVIGARE: TV este ecranul implicit; nu existÄƒ pagina intermediarÄƒ â€žBun venitâ€Â.
     private void ShowSection(string section)
     {
         ExitVideoFullscreen();
@@ -1277,7 +1410,7 @@ if (_libVLC == null || _vlcPlayer == null)
         {
             SettingsPlaylistLabel.Text = allChannels.Count > 0
                 ? $"Playlist sincronizat: {allChannels.Count} canale."
-                : "Playlistul nu a fost încă sincronizat.";
+                : "Playlistul nu a fost Ã®ncÄƒ sincronizat.";
         }
     }
 
@@ -1437,7 +1570,7 @@ if (_libVLC == null || _vlcPlayer == null)
             AppWindow? appWindow = GetNativeAppWindow();
             if (appWindow == null)
             {
-                PlayerStatusLabel.Text = "Nu pot activa ecranul complet pentru această fereastră.";
+                PlayerStatusLabel.Text = "Nu pot activa ecranul complet pentru aceastÄƒ fereastrÄƒ.";
                 return;
             }
 
@@ -1485,7 +1618,7 @@ if (_libVLC == null || _vlcPlayer == null)
         }
         catch
         {
-            // Restabilim interfața chiar dacă Windows refuză schimbarea presenterului.
+            // Restabilim interfaÈ›a chiar dacÄƒ Windows refuzÄƒ schimbarea presenterului.
         }
 #endif
 
@@ -1591,7 +1724,7 @@ if (_libVLC == null || _vlcPlayer == null)
         public string Id { get; init; } = string.Empty;
         public string Url { get; init; } = string.Empty;
         public string FavoriteKey => !string.IsNullOrWhiteSpace(Id) ? Id : $"{Group}|{Name}";
-        public string FavoriteGlyph => IsFavorite ? "♥" : "♡";
+        public string FavoriteGlyph => IsFavorite ? "â™¥" : "â™¡";
 
         public bool IsFavorite
         {
@@ -1626,6 +1759,8 @@ if (_libVLC == null || _vlcPlayer == null)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }
+
+
 
 
 

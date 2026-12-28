@@ -36,7 +36,6 @@ public static class AmpDeviceService
     private const string DeviceIdKey = "AMPIPTV_DEVICE_ID";
     private const string DeviceSecretKey = "AMPIPTV_DEVICE_SECRET";
     private const string LastPlaylistPathKey = "AMPIPTV_SERVER_PLAYLIST_PATH";
-    private const string OwnerEmailKey = "AMPIPTV_OWNER_EMAIL";
 
     private static readonly HttpClient Http = new()
     {
@@ -61,7 +60,7 @@ public static class AmpDeviceService
 
             if (string.IsNullOrWhiteSpace(deviceSecret))
             {
-                // Dacă cheia securizată a fost pierdută, înregistrăm un Device ID nou.
+                // DacÄƒ cheia securizatÄƒ a fost pierdutÄƒ, Ã®nregistrÄƒm un Device ID nou.
                 // Altfel, un ID vechi asociat unei alte chei ar fi respins corect de server.
                 if (hadStoredDeviceId)
                 {
@@ -76,7 +75,7 @@ public static class AmpDeviceService
         catch (Exception ex)
         {
             throw new InvalidOperationException(
-                "Nu pot salva în siguranță cheia acestui dispozitiv. Verifică instalarea aplicației și încearcă din nou.",
+                "Nu pot salva Ã®n siguranÈ›Äƒ cheia acestui dispozitiv. VerificÄƒ instalarea aplicaÈ›iei È™i Ã®ncearcÄƒ din nou.",
                 ex);
         }
 
@@ -101,7 +100,8 @@ public static class AmpDeviceService
             GetMacAddress());
     }
 
-    public static void SaveOwnerEmail(string email)
+        private const string OwnerEmailKey = "AMPIPTV_OWNER_EMAIL";
+public static void SaveOwnerEmail(string email)
     {
         Preferences.Set(OwnerEmailKey, (email ?? "").Trim().ToLowerInvariant());
     }
@@ -130,8 +130,10 @@ public static class AmpDeviceService
 
         try
         {
-            // Înregistrarea este idempotentă: același Device ID și aceeași cheie
-            // pot fi trimise la fiecare pornire fără să creeze duplicate.
+            // ÃŽnregistrarea este idempotentÄƒ: acelaÈ™i Device ID È™i aceeaÈ™i cheie
+            // pot fi trimise la fiecare pornire fÄƒrÄƒ sÄƒ creeze duplicate.
+            string normalizedEmail = (ownerEmail ?? GetOwnerEmail()).Trim().ToLowerInvariant();
+
             var registration = new
             {
                 deviceId = identity.DeviceId,
@@ -139,9 +141,7 @@ public static class AmpDeviceService
                 deviceName = identity.DeviceName,
                 platform = identity.Platform,
                 mac = identity.MacAddress,
-                ownerEmail = string.IsNullOrWhiteSpace(ownerEmail)
-                    ? GetOwnerEmail()
-                    : ownerEmail.Trim().ToLowerInvariant()
+                ownerEmail = normalizedEmail
             };
 
             using HttpResponseMessage registerResponse = await Http.PostAsJsonAsync(
@@ -152,7 +152,7 @@ public static class AmpDeviceService
             if (!registerResponse.IsSuccessStatusCode)
             {
                 return Failure(
-                    ApiError(registerBody, $"Înregistrarea a eșuat (HTTP {(int)registerResponse.StatusCode})."),
+                    ApiError(registerBody, $"ÃŽnregistrarea a eÈ™uat (HTTP {(int)registerResponse.StatusCode})."),
                     identity,
                     "registration_error");
             }
@@ -180,7 +180,7 @@ public static class AmpDeviceService
             if (serverStatus == "pending")
             {
                 return Failure(
-                    "Dispozitiv înregistrat. Așteaptă aprobarea administratorului în ADMIN → Dispozitive AMPIPTV.",
+                    "Dispozitiv Ã®nregistrat. AÈ™teaptÄƒ aprobarea administratorului Ã®n ADMIN â†’ Dispozitive AMPIPTV.",
                     identity,
                     "pending");
             }
@@ -206,7 +206,7 @@ public static class AmpDeviceService
             if (!hasPlaylist)
             {
                 return Failure(
-                    "Dispozitiv aprobat. Administratorul trebuie să încarce playlistul clientului în ADMIN.",
+                    "Dispozitiv aprobat. Administratorul trebuie sÄƒ Ã®ncarce playlistul clientului Ã®n ADMIN.",
                     identity,
                     "waiting_playlist");
             }
@@ -222,7 +222,7 @@ public static class AmpDeviceService
             if (playlistResponse.StatusCode == HttpStatusCode.Accepted)
             {
                 return Failure(
-                    ApiError(playlistBody, "Playlistul nu este încă disponibil."),
+                    ApiError(playlistBody, "Playlistul nu este Ã®ncÄƒ disponibil."),
                     identity,
                     "waiting_playlist");
             }
@@ -230,7 +230,7 @@ public static class AmpDeviceService
             if (!playlistResponse.IsSuccessStatusCode)
             {
                 return Failure(
-                    ApiError(playlistBody, $"Descărcarea playlistului a eșuat (HTTP {(int)playlistResponse.StatusCode})."),
+                    ApiError(playlistBody, $"DescÄƒrcarea playlistului a eÈ™uat (HTTP {(int)playlistResponse.StatusCode})."),
                     identity,
                     "playlist_error");
             }
@@ -239,7 +239,7 @@ public static class AmpDeviceService
             if (!normalized.StartsWith("#EXTM3U", StringComparison.Ordinal))
             {
                 return Failure(
-                    "Serverul a răspuns, dar conținutul primit nu este un playlist M3U valid.",
+                    "Serverul a rÄƒspuns, dar conÈ›inutul primit nu este un playlist M3U valid.",
                     identity,
                     "invalid_playlist");
             }
@@ -252,7 +252,7 @@ public static class AmpDeviceService
             return new AmpDeviceSyncResult
             {
                 Success = true,
-                Message = "Conectat și aprobat. Playlistul AMP-TV a fost sincronizat.",
+                Message = "Conectat È™i aprobat. Playlistul AMP-TV a fost sincronizat.",
                 DeviceId = identity.DeviceId,
                 MacAddress = identity.MacAddress,
                 PlaylistPath = playlistPath,
@@ -261,15 +261,15 @@ public static class AmpDeviceService
         }
         catch (TaskCanceledException)
         {
-            return Failure("Conexiunea cu serverul AMP-TV a expirat. Verifică internetul și încearcă din nou.", identity, "network_timeout");
+            return Failure("Conexiunea cu serverul AMP-TV a expirat. VerificÄƒ internetul È™i Ã®ncearcÄƒ din nou.", identity, "network_timeout");
         }
         catch (HttpRequestException ex)
         {
-            return Failure("Nu mă pot conecta la serverul AMP-TV: " + ex.Message, identity, "network_error");
+            return Failure("Nu mÄƒ pot conecta la serverul AMP-TV: " + ex.Message, identity, "network_error");
         }
         catch (JsonException)
         {
-            return Failure("Serverul AMP-TV a trimis un răspuns pe care aplicația nu îl poate interpreta.", identity, "invalid_response");
+            return Failure("Serverul AMP-TV a trimis un rÄƒspuns pe care aplicaÈ›ia nu Ã®l poate interpreta.", identity, "invalid_response");
         }
         catch (Exception ex)
         {
@@ -354,11 +354,14 @@ public static class AmpDeviceService
         }
         catch
         {
-            // Windows sau driverul de rețea poate să nu expună adresa MAC.
+            // Windows sau driverul de reÈ›ea poate sÄƒ nu expunÄƒ adresa MAC.
         }
 #endif
-        // Pe Android/iOS sistemul poate ascunde adresa MAC din motive de confidențialitate.
-        // Device ID + cheia secretă sunt identitatea reală și nu depind de MAC.
+        // Pe Android/iOS sistemul poate ascunde adresa MAC din motive de confidenÈ›ialitate.
+        // Device ID + cheia secretÄƒ sunt identitatea realÄƒ È™i nu depind de MAC.
         return "";
     }
 }
+
+
+

@@ -9,71 +9,178 @@
 
     <Grid>
         <!-- ACTIVARE: pastram fluxul existent prin portal -->
+                <!-- ACTIVARE AMPIPTV -->
         <Grid x:Name="ActivationPanel"
               IsVisible="True"
               BackgroundColor="#080E1B"
               Padding="24">
-            <Border MaximumWidthRequest="480"
-                    Padding="30"
+
+            <Border MaximumWidthRequest="520"
+                    Padding="28"
                     BackgroundColor="#111D30"
                     Stroke="#29466B"
                     StrokeThickness="1"
                     StrokeShape="RoundRectangle 22"
                     HorizontalOptions="Center"
                     VerticalOptions="Center">
-                <VerticalStackLayout Spacing="17">
+
+                <VerticalStackLayout Spacing="13">
+
                     <Label Text="AMPIPTV"
                            FontSize="34"
                            FontAttributes="Bold"
                            TextColor="#DCEBFF"
                            HorizontalTextAlignment="Center" />
+
                     <Label Text="TELEVIZIUNE • FILME • DIVERTISMENT"
-                           FontSize="11"
+                           FontSize="10"
                            CharacterSpacing="2"
                            TextColor="#739AC8"
                            HorizontalTextAlignment="Center" />
-                    <BoxView HeightRequest="1" Color="#29466B" Margin="0,8" />
+
+                    <BoxView HeightRequest="1"
+                             Color="#29466B"
+                             Margin="0,5" />
+
                     <Label Text="Activarea dispozitivului"
                            FontSize="21"
                            FontAttributes="Bold"
                            TextColor="White" />
-                    <Label Text="Introdu adresa de e-mail asociată contului AMP-TV."
+
+                    <Label Text="Introdu adresa de e-mail pentru a solicita activarea televizorului."
                            TextColor="#AABBD1"
                            FontSize="13" />
+
+                    <Label Text="ADRESA DE E-MAIL"
+                           FontSize="11"
+                           FontAttributes="Bold"
+                           CharacterSpacing="1"
+                           TextColor="#78B8F4" />
+
                     <Entry x:Name="OwnerEmailEntry"
-                           Placeholder="E-mail asociat contului AMP-TV"
+                           Placeholder="exemplu@email.com"
                            Keyboard="Email"
+                           ReturnType="Send"
+                           ClearButtonVisibility="WhileEditing"
                            TextColor="White"
-                           PlaceholderColor="#71849D"
-                           BackgroundColor="#1B2B43" />
+                           PlaceholderColor="#7187A3"
+                           BackgroundColor="#0B1627"
+                           HeightRequest="48"
+                           FontSize="15" />
+
                     <Button x:Name="SendRequestButton"
-                            Text="SOLICITĂ ACTIVAREA"
+                            Text="TRIMITE CEREREA"
                             Clicked="SendRequest_Clicked"
                             BackgroundColor="#1767B5"
                             TextColor="White"
                             FontAttributes="Bold"
                             CornerRadius="12"
                             HeightRequest="48" />
+
+                    <Grid x:Name="ActivationIdentityDetails"
+                          IsVisible="False"
+                          RowDefinitions="Auto,Auto,Auto,Auto"
+                          RowSpacing="9">
+
+                        <Label Grid.Row="0"
+                               Text="DEVICE ID"
+                               FontSize="11"
+                               FontAttributes="Bold"
+                               CharacterSpacing="1"
+                               TextColor="#78B8F4" />
+
+                        <Border Grid.Row="1"
+                                BackgroundColor="#0B1627"
+                                Stroke="#31577F"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 9"
+                                Padding="12">
+
+                            <Label x:Name="ActivationDeviceIdLabel"
+                                   Text="Se identifică dispozitivul..."
+                                   FontSize="13"
+                                   FontAttributes="Bold"
+                                   TextColor="#FFFFFF"
+                                   HorizontalTextAlignment="Center" />
+                        </Border>
+
+                        <Button Grid.Row="2"
+                                x:Name="CopyDeviceIdButton"
+                                Text="COPIAZĂ DEVICE ID"
+                                Clicked="CopyDeviceId_Clicked"
+                                BackgroundColor="#29466B"
+                                TextColor="White"
+                                FontAttributes="Bold"
+                                CornerRadius="10"
+                                HeightRequest="42" />
+
+                        <Grid Grid.Row="3"
+                              ColumnDefinitions="Auto,*"
+                              ColumnSpacing="12">
+
+                            <Label Text="MAC Address:"
+                                   FontSize="12"
+                                   TextColor="#91A6C1" />
+
+                            <Label x:Name="ActivationMacLabel"
+                                   Grid.Column="1"
+                                   Text="Se verifică..."
+                                   FontSize="12"
+                                   TextColor="#DCEBFF"
+                                   HorizontalTextAlignment="End" />
+                        </Grid>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="Auto,*"
+                          ColumnSpacing="12">
+
+                        <Label Text="Application ID:"
+                               FontSize="12"
+                               TextColor="#91A6C1" />
+
+                        <Label Grid.Column="1"
+                               Text="com.companyname.ampiptv"
+                               FontSize="11"
+                               TextColor="#DCEBFF"
+                               HorizontalTextAlignment="End" />
+                    </Grid>
+
+                    
+
+                    <BoxView HeightRequest="1"
+                             Color="#29466B"
+                             Margin="0,3" />
+
+                    <Label x:Name="ActivationDeviceStatusLabel"
+                           Text="NOT ACTIVATED"
+                           FontSize="15"
+                           FontAttributes="Bold"
+                           CharacterSpacing="1.5"
+                           TextColor="#F0B45C"
+                           HorizontalTextAlignment="Center" />
+
                     <ActivityIndicator x:Name="ActivationActivity"
                                        IsVisible="False"
                                        IsRunning="False"
                                        Color="#55A9FF" />
+
                     <Label x:Name="ActivationStatusLabel"
-                           Text="Introdu adresa de e-mail pentru a continua."
+                           Text="Copiază Device ID și comunică-l administratorului pentru activare."
                            TextColor="#AABBD1"
-                           FontSize="13"
+                           FontSize="12"
                            HorizontalTextAlignment="Center" />
+
                 </VerticalStackLayout>
             </Border>
         </Grid>
 
-        <!-- APLICAȚIA IPTV: se deschide direct în TV, fără ecran intermediar -->
+        <!-- APLICAÈšIA IPTV: se deschide direct Ã®n TV, fÄƒrÄƒ ecran intermediar -->
         <Grid x:Name="MainApplicationLayout"
               IsVisible="False"
               RowDefinitions="70,*"
               BackgroundColor="#080E1B">
 
-            <!-- BARĂ SUPERIOARĂ -->
+            <!-- BARÄ‚ SUPERIOARÄ‚ -->
             <Grid x:Name="MainHeader"
       Grid.Row="0"
       Padding="10,7"
@@ -86,7 +193,7 @@
                FontSize="21"
                FontAttributes="Bold"
                TextColor="#E3EEFC" />
-        <Label Text="LIVE • MOVIES"
+        <Label Text="LIVE â€¢ MOVIES"
                FontSize="8"
                CharacterSpacing="1"
                TextColor="#7196C2" />
@@ -99,7 +206,7 @@
 
         <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
 
-            <Button Text="TV ÎN DIRECT"
+            <Button Text="TV ÃŽN DIRECT"
                     Clicked="OpenTV_Clicked"
                     WidthRequest="130"
                     LineBreakMode="NoWrap"
@@ -130,7 +237,7 @@
                     BackgroundColor="Transparent"
                     TextColor="#C4D5EA" />
 
-            <Button Text="♥ FAVORITE"
+            <Button Text="â™¥ FAVORITE"
                     Clicked="OpenFavorites_Clicked"
                     WidthRequest="112"
                     LineBreakMode="NoWrap"
@@ -140,7 +247,7 @@
                     BackgroundColor="Transparent"
                     TextColor="#C4D5EA" />
 
-            <Button Text="⚙ SETĂRI"
+            <Button Text="âš™ SETÄ‚RI"
                     Clicked="OpenSettings_Clicked"
                     WidthRequest="96"
                     LineBreakMode="NoWrap"
@@ -159,7 +266,7 @@
                          Spacing="4">
 
         <Label x:Name="PlaylistStatusLabel"
-               Text="Se conectează..."
+               Text="Se conecteazÄƒ..."
                FontSize="8"
                TextColor="#8DA8C8"
                HorizontalTextAlignment="End" />
@@ -203,7 +310,7 @@
                             StrokeShape="RoundRectangle 13">
                         <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
                             <Entry x:Name="ChannelSearchEntry"
-                                   Placeholder="⌕  Caută un canal..."
+                                   Placeholder="âŒ•  CautÄƒ un canal..."
                                    PlaceholderColor="#71849D"
                                    TextColor="White"
                                    BackgroundColor="#14243A"
@@ -239,7 +346,7 @@
                                             SelectionMode="Single"
                                             SelectionChanged="CategoriesCollectionView_SelectionChanged">
                                 <CollectionView.EmptyView>
-                                    <Label Text="Categoriile vor apărea după sincronizarea playlistului."
+                                    <Label Text="Categoriile vor apÄƒrea dupÄƒ sincronizarea playlistului."
                                            TextColor="#8198B5"
                                            FontSize="12"
                                            Margin="8" />
@@ -293,7 +400,7 @@
                         <Grid Margin="2,0,2,10">
                             <VerticalStackLayout Spacing="3" VerticalOptions="Center">
                                 <Label x:Name="ChannelTitleLabel"
-                                       Text="TV ÎN DIRECT"
+                                       Text="TV ÃŽN DIRECT"
                                        FontSize="21"
                                        FontAttributes="Bold"
                                        TextColor="White" />
@@ -313,12 +420,12 @@
                                                      Spacing="9"
                                                      VerticalOptions="Center"
                                                      HorizontalOptions="Center">
-                                    <Label Text="NU EXISTĂ CANALE"
+                                    <Label Text="NU EXISTÄ‚ CANALE"
                                            TextColor="#C4D5EA"
                                            FontSize="16"
                                            FontAttributes="Bold"
                                            HorizontalTextAlignment="Center" />
-                                    <Label Text="Verifică playlistul sau selectează altă categorie."
+                                    <Label Text="VerificÄƒ playlistul sau selecteazÄƒ altÄƒ categorie."
                                            TextColor="#8198B5"
                                            FontSize="12"
                                            HorizontalTextAlignment="Center" />
@@ -369,7 +476,7 @@
                                                     TextColor="#91B8E5"
                                                     VerticalOptions="Center" />
                                             <Label Grid.Column="3"
-                                                   Text="›"
+                                                   Text="â€º"
                                                    FontSize="24"
                                                    TextColor="#6EA8E8"
                                                    VerticalOptions="Center"
@@ -407,7 +514,7 @@
                                        TextColor="#91A6C1" />
                             </VerticalStackLayout>
                             <Button Grid.Column="1"
-                                    Text="＋ ADAUGĂ MEDIA"
+                                    Text="ï¼‹ ADAUGÄ‚ MEDIA"
                                     Clicked="AddMoviesFolder_Clicked"
                                     BackgroundColor="#1B426B"
                                     TextColor="White"
@@ -419,7 +526,7 @@
                         </Grid>
                         <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <Entry x:Name="MovieSearchEntry"
-                                   Placeholder="⌕  Caută un canal..."
+                                   Placeholder="âŒ•  CautÄƒ un canal..."
                                    PlaceholderColor="#71849D"
                                    TextColor="White"
                                    BackgroundColor="#14243A"
@@ -440,9 +547,9 @@
                             </CollectionView.ItemsLayout>
                             <CollectionView.EmptyView>
                                 <VerticalStackLayout Spacing="10" Padding="24" HorizontalOptions="Center" VerticalOptions="Center">
-                                    <Label Text="▶" FontSize="42" TextColor="#70B4FF" HorizontalTextAlignment="Center" />
+                                    <Label Text="â–¶" FontSize="42" TextColor="#70B4FF" HorizontalTextAlignment="Center" />
                                     <Label Text="BIBLIOTECA DE FILME" FontSize="17" FontAttributes="Bold" TextColor="White" HorizontalTextAlignment="Center" />
-                                    <Label Text="Apasă ADAUGĂ FOLDER și selectează directorul în care păstrezi filmele." FontSize="12" TextColor="#91A6C1" HorizontalTextAlignment="Center" />
+                                    <Label Text="ApasÄƒ ADAUGÄ‚ FOLDER È™i selecteazÄƒ directorul Ã®n care pÄƒstrezi filmele." FontSize="12" TextColor="#91A6C1" HorizontalTextAlignment="Center" />
                                 </VerticalStackLayout>
                             </CollectionView.EmptyView>
                             <CollectionView.ItemTemplate>
@@ -455,7 +562,7 @@
                                         <Grid RowDefinitions="112,Auto,Auto" RowSpacing="7">
                                             <Border BackgroundColor="#1B3555" StrokeThickness="0" StrokeShape="RoundRectangle 9">
                                                 <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="3">
-                                                    <Label Text="▶" FontSize="32" TextColor="#9BC9FA" HorizontalTextAlignment="Center" />
+                                                    <Label Text="â–¶" FontSize="32" TextColor="#9BC9FA" HorizontalTextAlignment="Center" />
                                                     <Label Text="{Binding ExtensionLabel}" FontSize="9" TextColor="#B7CDE7" HorizontalTextAlignment="Center" />
                                                 </VerticalStackLayout>
                                             </Border>
@@ -464,7 +571,7 @@
                                                 <Label Text="{Binding Details}" FontSize="10" TextColor="#8FAACB" LineBreakMode="TailTruncation" />
                                             </VerticalStackLayout>
                                             <Button Grid.Row="2"
-                                                    Text="REDĂ"
+                                                    Text="REDÄ‚"
                                                     CommandParameter="{Binding .}"
                                                     Clicked="PlayMovie_Clicked"
                                                     BackgroundColor="#1B426B"
@@ -500,12 +607,12 @@
                                        FontSize="24"
                                        FontAttributes="Bold"
                                        TextColor="White" />
-                                <Label Text="Colecția ta de animații"
+                                <Label Text="ColecÈ›ia ta de animaÈ›ii"
                                        FontSize="12"
                                        TextColor="#91A6C1" />
                             </VerticalStackLayout>
                             <Button Grid.Column="1"
-                                    Text="＋ ADAUGĂ MEDIA"
+                                    Text="ï¼‹ ADAUGÄ‚ MEDIA"
                                     Clicked="AddCartoonsFolder_Clicked"
                                     BackgroundColor="#1B426B"
                                     TextColor="White"
@@ -517,7 +624,7 @@
                         </Grid>
                         <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <Entry x:Name="CartoonSearchEntry"
-                                   Placeholder="⌕  Caută un canal..."
+                                   Placeholder="âŒ•  CautÄƒ un canal..."
                                    PlaceholderColor="#71849D"
                                    TextColor="White"
                                    BackgroundColor="#14243A"
@@ -538,9 +645,9 @@
                             </CollectionView.ItemsLayout>
                             <CollectionView.EmptyView>
                                 <VerticalStackLayout Spacing="10" Padding="24" HorizontalOptions="Center" VerticalOptions="Center">
-                                    <Label Text="★" FontSize="42" TextColor="#70B4FF" HorizontalTextAlignment="Center" />
-                                    <Label Text="COLECȚIA DE ANIMAȚII" FontSize="17" FontAttributes="Bold" TextColor="White" HorizontalTextAlignment="Center" />
-                                    <Label Text="Apasă ADAUGĂ FOLDER și selectează directorul în care păstrezi desenele animate." FontSize="12" TextColor="#91A6C1" HorizontalTextAlignment="Center" />
+                                    <Label Text="â˜…" FontSize="42" TextColor="#70B4FF" HorizontalTextAlignment="Center" />
+                                    <Label Text="COLECÈšIA DE ANIMAÈšII" FontSize="17" FontAttributes="Bold" TextColor="White" HorizontalTextAlignment="Center" />
+                                    <Label Text="ApasÄƒ ADAUGÄ‚ FOLDER È™i selecteazÄƒ directorul Ã®n care pÄƒstrezi desenele animate." FontSize="12" TextColor="#91A6C1" HorizontalTextAlignment="Center" />
                                 </VerticalStackLayout>
                             </CollectionView.EmptyView>
                             <CollectionView.ItemTemplate>
@@ -553,7 +660,7 @@
                                         <Grid RowDefinitions="112,Auto,Auto" RowSpacing="7">
                                             <Border BackgroundColor="#1B3555" StrokeThickness="0" StrokeShape="RoundRectangle 9">
                                                 <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="3">
-                                                    <Label Text="★" FontSize="32" TextColor="#9BC9FA" HorizontalTextAlignment="Center" />
+                                                    <Label Text="â˜…" FontSize="32" TextColor="#9BC9FA" HorizontalTextAlignment="Center" />
                                                     <Label Text="{Binding ExtensionLabel}" FontSize="9" TextColor="#B7CDE7" HorizontalTextAlignment="Center" />
                                                 </VerticalStackLayout>
                                             </Border>
@@ -562,7 +669,7 @@
                                                 <Label Text="{Binding Details}" FontSize="10" TextColor="#8FAACB" LineBreakMode="TailTruncation" />
                                             </VerticalStackLayout>
                                             <Button Grid.Row="2"
-                                                    Text="REDĂ"
+                                                    Text="REDÄ‚"
                                                     CommandParameter="{Binding .}"
                                                     Clicked="PlayCartoon_Clicked"
                                                     BackgroundColor="#1B426B"
@@ -578,7 +685,7 @@
                     </Grid>
                 </Grid>
 
-                <!-- SETĂRI -->
+                <!-- SETÄ‚RI -->
                 <Grid x:Name="SettingsPanel"
                       IsVisible="False"
                       Padding="24"
@@ -592,7 +699,7 @@
                        HorizontalOptions="Center"
                        VerticalOptions="Center" />
                     <VerticalStackLayout Spacing="14">
-                        <Label Text="SETĂRI"
+                        <Label Text="SETÄ‚RI"
                                FontSize="24"
                                FontAttributes="Bold"
                                TextColor="White" />
@@ -609,10 +716,10 @@
                                        FontSize="12"
                                        TextColor="#91A6C1" />
                                 <Label x:Name="SettingsPlaylistLabel"
-                                       Text="Playlistul nu a fost încă sincronizat."
+                                       Text="Playlistul nu a fost Ã®ncÄƒ sincronizat."
                                        FontSize="12"
                                        TextColor="#91A6C1" />
-                                <Button Text="SINCRONIZEAZĂ PLAYLISTUL"
+                                <Button Text="SINCRONIZEAZÄ‚ PLAYLISTUL"
                                         Clicked="RefreshPlaylist_Clicked"
                                         BackgroundColor="#1B426B"
                                         TextColor="White"
@@ -623,7 +730,7 @@
                     </VerticalStackLayout>
                 </Grid>
 
-                <!-- PLAYER: apare doar după selectarea unui canal -->
+                <!-- PLAYER: apare doar dupÄƒ selectarea unui canal -->
                 <Grid x:Name="PlayerPanel"
                       IsVisible="False"
                       RowDefinitions="Auto,*,Auto"
@@ -632,7 +739,7 @@
                           Padding="15,8"
                           ColumnDefinitions="Auto,*,Auto"
                           BackgroundColor="#101B2D">
-                        <Button Text="‹ ÎNAPOI"
+                        <Button Text="â€¹ ÃŽNAPOI"
                                 Clicked="BackFromPlayer_Clicked"
                                 BackgroundColor="#1B3555"
                                 TextColor="White"
@@ -698,12 +805,12 @@
                                            FontAttributes="Bold"
                                            TextColor="#D8E9FC" />
 
-                                    <Label Text="SUS / JOS  •  OK SELECTEAZĂ  •  BACK ÎNCHIDE"
+                                    <Label Text="SUS / JOS  â€¢  OK SELECTEAZÄ‚  â€¢  BACK ÃŽNCHIDE"
                                            FontSize="9"
                                            TextColor="#8EBCEB" />
 
                                     <Label x:Name="ChannelOverlayInfoLabel"
-                                           Text="Selectează un canal"
+                                           Text="SelecteazÄƒ un canal"
                                            FontSize="11"
                                            FontAttributes="Bold"
                                            TextColor="#70CCFF"
@@ -798,12 +905,12 @@
                           ColumnDefinitions="*,Auto"
                           BackgroundColor="#101B2D">
                         <Label x:Name="PlayerStatusLabel"
-                               Text="Așteptare transmisie..."
+                               Text="AÈ™teptare transmisie..."
                                FontSize="12"
                                TextColor="#AABBD1"
                                VerticalOptions="Center" />
                         <Button Grid.Column="1"
-                                Text="▶ / Ⅱ"
+                                Text="â–¶ / â…¡"
                                 Clicked="PlayPause_Clicked"
                                 BackgroundColor="#1B426B"
                                 TextColor="White"
@@ -848,7 +955,7 @@
                 </Image>
 
                 <Label x:Name="SplashBrandLabel"
-                       Text="AMPIPTV – ENTERTAINMENT"
+                       Text="AMPIPTV â€“ ENTERTAINMENT"
                        FontSize="23"
                        FontAttributes="Bold"
                        CharacterSpacing="2"
@@ -862,7 +969,7 @@
                          HorizontalOptions="Center" />
 
                 <Label x:Name="SplashTaglineLabel"
-                       Text="TELEVIZIUNE • FILME • DIVERTISMENT"
+                       Text="TELEVIZIUNE â€¢ FILME â€¢ DIVERTISMENT"
                        FontSize="10"
                        CharacterSpacing="2"
                        TextColor="#719AC8"
@@ -875,3 +982,4 @@
     </Grid>
 </Grid>
 </ContentPage>
+
