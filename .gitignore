@@ -1,0 +1,43 @@
+# Build outputs
+bin/
+obj/
+
+# User-specific files
+.vs/
+*.user
+*.suo
+
+# OS-generated files
+.DS_Store
+
+# Private certificates and signing keys
+*.pfx
+*.p12
+*.key
+*.keystore
+*.jks
+*.cer
+
+# Backups and old source versions
+*.bak
+*.backup*
+*.before-*
+*.csproj.backup*
+
+# Logs and audit reports
+*errors*.txt
+AUDIT-*.txt
+AMPIPTV-current-source.txt
+
+# Media and test folders
+FILME/
+MEDIA-TEST/
+AppPackages/
+BundleArtifacts/
+
+# Build and temporary files
+bin/
+obj/
+.vs/
+*.user
+*.suo
