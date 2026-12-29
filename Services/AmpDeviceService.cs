@@ -37,6 +37,10 @@ public static class AmpDeviceService
     private const string DeviceSecretKey = "AMPIPTV_DEVICE_SECRET";
     private const string LastPlaylistPathKey = "AMPIPTV_SERVER_PLAYLIST_PATH";
 
+    /// <summary>Baza serverului AMP-TV, refolosita si de asocierea TV prin cod
+    /// (rutele /api/pairings vor fi adaugate in acelasi Worker).</summary>
+    internal static string ServerBaseUrl => ApiBaseUrl;
+
     private static readonly HttpClient Http = new()
     {
         Timeout = TimeSpan.FromSeconds(25)
@@ -235,19 +239,14 @@ public static void SaveOwnerEmail(string email)
                     "playlist_error");
             }
 
-            string normalized = playlistBody.TrimStart('\uFEFF', '\u0000', ' ', '\t', '\r', '\n');
-            if (!normalized.StartsWith("#EXTM3U", StringComparison.Ordinal))
+            string? playlistPath = await SavePlaylistContentAsync(playlistBody);
+            if (playlistPath == null)
             {
                 return Failure(
-                    "Serverul a rÄƒspuns, dar conÈ›inutul primit nu este un playlist M3U valid.",
+                    "Serverul a raspuns, dar continutul primit nu este un playlist M3U valid.",
                     identity,
                     "invalid_playlist");
             }
-
-            string playlistPath = Path.Combine(FileSystem.AppDataDirectory, "AMP-TV.m3u");
-            Directory.CreateDirectory(FileSystem.AppDataDirectory);
-            await File.WriteAllTextAsync(playlistPath, playlistBody, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            Preferences.Set(LastPlaylistPathKey, playlistPath);
 
             return new AmpDeviceSyncResult
             {
@@ -275,6 +274,29 @@ public static void SaveOwnerEmail(string email)
         {
             return Failure("Eroare la conectarea AMP-TV: " + ex.Message, identity, "error");
         }
+    }
+
+
+    /// <summary>
+    /// Valideaza si salveaza un playlist M3U in spatiul privat al aplicatiei,
+    /// in acelasi fisier folosit de sincronizarea cu serverul. Returneaza
+    /// calea, sau null daca continutul nu este un M3U valid. Folosit si de
+    /// asocierea TV prin cod (playlist primit de pe telefon).
+    /// </summary>
+    public static async Task<string?> SavePlaylistContentAsync(string playlistContent)
+    {
+        string normalized = playlistContent.TrimStart('\uFEFF', '\u0000', ' ', '\t', '\r', '\n');
+        if (!normalized.StartsWith("#EXTM3U", StringComparison.Ordinal))
+            return null;
+
+        string playlistPath = Path.Combine(FileSystem.AppDataDirectory, "AMP-TV.m3u");
+        Directory.CreateDirectory(FileSystem.AppDataDirectory);
+        await File.WriteAllTextAsync(
+            playlistPath,
+            playlistContent,
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        Preferences.Set(LastPlaylistPathKey, playlistPath);
+        return playlistPath;
     }
 
     public static string GetLastPlaylistPath()

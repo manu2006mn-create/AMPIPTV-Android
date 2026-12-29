@@ -44,6 +44,7 @@ public partial class MainPage : ContentPage
     private string currentSection = "TV";
     private string selectedCategory = AllCategoriesLabel;
     private CancellationTokenSource? approvalPollingCts;
+    private CancellationTokenSource? pairingCts;
     private TvChannel? selectedChannel;
     private MediaItem? selectedMedia;
     private LibVLC? _libVLC;
@@ -189,6 +190,7 @@ public partial class MainPage : ContentPage
     protected override void OnDisappearing()
     {
         StopApprovalPolling();
+        pairingCts?.Cancel();
         base.OnDisappearing();
     }
 
@@ -288,6 +290,120 @@ public partial class MainPage : ContentPage
         {
             ActivationStatusLabel.Text = "Nu am putut copia Device ID: " + ex.Message;
         }
+    }
+
+
+    // --- Asociere TV prin cod: playlist adaugat de pe telefon ---
+    // Flux suplimentar, disponibil doar dupa activare (Setari). Nu ocoleste
+    // aprobarea administratorului si nu schimba sincronizarea existenta:
+    // playlistul primit se salveaza prin acelasi mecanism (AMP-TV.m3u) si se
+    // reincarca prin LoadPlaylistAsync. O sincronizare ulterioara cu serverul
+    // poate suprascrie playlistul cu cel din portalul administratorului.
+
+    private async void PairWithPhone_Clicked(object? sender, EventArgs e)
+    {
+        if (pairingCts != null)
+            return;
+
+        pairingCts = new CancellationTokenSource();
+        CancellationToken token = pairingCts.Token;
+
+        PairWithPhoneButton.IsEnabled = false;
+        CancelPairingButton.IsVisible = true;
+        PairingActivity.IsVisible = true;
+        PairingActivity.IsRunning = true;
+        PairingCodeLabel.Text = "";
+        PairingQrBorder.IsVisible = false;
+        PairingStatusLabel.Text = "Generez codul TV...";
+
+        try
+        {
+            var client = new TvPairingClient();
+            var (session, error) = await client.CreatePairingAsync(token);
+
+            if (session == null)
+            {
+                PairingStatusLabel.Text =
+                    error?.Message ?? "Nu am putut genera codul TV.";
+                return;
+            }
+
+            PairingCodeLabel.Text = session.Code;
+            PairingQrView.Value = TvPairingOptions.MobilePageUrl(session.Code);
+            PairingQrBorder.IsVisible = true;
+            PairingStatusLabel.Text =
+                "Scanează codul QR cu telefonul sau deschide pagina AMPIPTV, " +
+                "introdu codul și lipește linkul playlistului. Codul expiră în 10 minute.";
+
+            var progress = new Progress<string>(
+                message => PairingStatusLabel.Text = message);
+
+            TvPairingResult result =
+                await client.WaitForPlaylistAsync(session, progress, token);
+
+            if (result.Status != TvPairingStatus.Ready ||
+                string.IsNullOrWhiteSpace(result.PlaylistUrl))
+            {
+                PairingStatusLabel.Text = result.Message;
+                return;
+            }
+
+            PairingStatusLabel.Text = "Am primit playlistul. Îl descarc și îl încarc...";
+
+            string? playlistPath =
+                await DownloadAndSavePairedPlaylistAsync(result.PlaylistUrl, token);
+
+            if (playlistPath == null)
+            {
+                PairingStatusLabel.Text =
+                    "Playlistul primit nu este un M3U valid. Verifică linkul și încearcă din nou.";
+                return;
+            }
+
+            PairingStatusLabel.Text = "Playlistul de pe telefon a fost încărcat.";
+            PlaylistStatusLabel.Text = "Playlist adăugat de pe telefon";
+            SettingsPlaylistLabel.Text = "Playlist adăugat de pe telefon, prin cod TV.";
+
+            ShowSection("TV");
+            await LoadPlaylistAsync(playlistPath);
+        }
+        catch (OperationCanceledException)
+        {
+            PairingStatusLabel.Text = "Asocierea a fost anulată.";
+        }
+        catch (Exception)
+        {
+            // Fara detalii in mesaj: URL-ul playlistului poate contine
+            // credidentialele furnizorului si nu trebuie afisat/logat.
+            PairingStatusLabel.Text =
+                "Nu am putut finaliza asocierea. Verifică internetul și încearcă din nou.";
+        }
+        finally
+        {
+            pairingCts?.Dispose();
+            pairingCts = null;
+            PairWithPhoneButton.IsEnabled = true;
+            CancelPairingButton.IsVisible = false;
+            PairingActivity.IsRunning = false;
+            PairingActivity.IsVisible = false;
+            if (SettingsPanel.IsVisible)
+                PairWithPhoneButton.Focus();
+        }
+    }
+
+    private void CancelPairing_Clicked(object? sender, EventArgs e)
+    {
+        try { pairingCts?.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private static async Task<string?> DownloadAndSavePairedPlaylistAsync(
+        string playlistUrl,
+        CancellationToken cancellationToken)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        string content = await http.GetStringAsync(playlistUrl, cancellationToken);
+        return await AmpDeviceService.SavePlaylistContentAsync(content);
     }
 
     private async void RefreshPlaylist_Clicked(object? sender, EventArgs e)

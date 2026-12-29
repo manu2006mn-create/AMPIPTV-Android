@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vlc="clr-namespace:LibVLCSharp.MAUI;assembly=LibVLCSharp.MAUI"
+    xmlns:zxing="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.MAUI.Controls"
     Shell.NavBarIsVisible="False"
     BackgroundColor="#080E1B">
 
@@ -698,6 +699,7 @@
                        InputTransparent="True"
                        HorizontalOptions="Center"
                        VerticalOptions="Center" />
+                    <ScrollView>
                     <VerticalStackLayout Spacing="14">
                         <Label Text="SETÄ‚RI"
                                FontSize="24"
@@ -727,7 +729,76 @@
                                         HorizontalOptions="Start" />
                             </VerticalStackLayout>
                         </Border>
+                        <!-- Asociere TV: playlist adaugat de pe telefon, cu cod + QR.
+                             Vizibil doar dupa activare (panoul Setari), deci nu
+                             ocoleste aprobarea administratorului. -->
+                        <Border BackgroundColor="#101B2D"
+                                Stroke="#233C5B"
+                                StrokeShape="RoundRectangle 12"
+                                Padding="16">
+                            <VerticalStackLayout Spacing="10">
+                                <Label Text="ADAUGĂ PLAYLISTUL DE PE TELEFON"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#DCEBFF" />
+                                <Label Text="Apasă butonul, apoi deschide pagina AMPIPTV pe telefon (sau scanează codul QR) și introdu codul afișat aici împreună cu linkul playlistului tău."
+                                       FontSize="12"
+                                       TextColor="#91A6C1" />
+                                <Button x:Name="PairWithPhoneButton"
+                                        Text="GENEREAZĂ CODUL TV"
+                                        Clicked="PairWithPhone_Clicked"
+                                        BackgroundColor="#1767B5"
+                                        TextColor="White"
+                                        FontAttributes="Bold"
+                                        CornerRadius="10"
+                                        HeightRequest="48"
+                                        HorizontalOptions="Start" />
+                                <Label x:Name="PairingCodeLabel"
+                                       Text=""
+                                       FontSize="44"
+                                       FontAttributes="Bold"
+                                       CharacterSpacing="8"
+                                       TextColor="White"
+                                       HorizontalTextAlignment="Center" />
+                                <Border x:Name="PairingQrBorder"
+                                        IsVisible="False"
+                                        BackgroundColor="White"
+                                        Stroke="#29466B"
+                                        StrokeShape="RoundRectangle 12"
+                                        Padding="10"
+                                        HorizontalOptions="Center">
+                                    <zxing:BarcodeGeneratorView x:Name="PairingQrView"
+                                                                Format="QrCode"
+                                                                Value="AMPIPTV"
+                                                                ForegroundColor="Black"
+                                                                BackgroundColor="White"
+                                                                WidthRequest="190"
+                                                                HeightRequest="190" />
+                                </Border>
+                                <ActivityIndicator x:Name="PairingActivity"
+                                                   IsVisible="False"
+                                                   IsRunning="False"
+                                                   Color="#55A9FF" />
+                                <Label x:Name="PairingStatusLabel"
+                                       Text=""
+                                       FontSize="12"
+                                       TextColor="#AABBD1"
+                                       HorizontalTextAlignment="Center" />
+                                <Button x:Name="CancelPairingButton"
+                                        Text="ANULEAZĂ"
+                                        Clicked="CancelPairing_Clicked"
+                                        IsVisible="False"
+                                        BackgroundColor="#29466B"
+                                        TextColor="White"
+                                        FontAttributes="Bold"
+                                        CornerRadius="10"
+                                        HeightRequest="44"
+                                        HorizontalOptions="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+
                     </VerticalStackLayout>
+                    </ScrollView>
                 </Grid>
 
                 <!-- PLAYER: apare doar dupÄƒ selectarea unui canal -->
